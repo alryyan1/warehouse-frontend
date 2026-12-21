@@ -11,6 +11,8 @@ import Stack from "@mui/material/Stack";
 import IconButton from "@mui/material/IconButton";
 import Chip from "@mui/material/Chip";
 import MenuItem from "@mui/material/MenuItem";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/EditOutlined";
 import DeleteIcon from "@mui/icons-material/DeleteOutlined";
@@ -20,7 +22,7 @@ import { useNotify } from "../components/NotificationProvider";
 import { useConfirm } from "../components/ConfirmProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
 
-const emptyForm = { name: "", username: "", password: "", role: "staff", department_id: "" };
+const emptyForm = { name: "", username: "", password: "", role: "staff", department_id: "", is_active: true };
 
 export default function Users() {
   const notify = useNotify();
@@ -63,9 +65,13 @@ export default function Users() {
   async function handleDelete(record) {
     const ok = await confirm({ title: "تأكيد الحذف؟", description: `سيتم حذف "${record.name}"` });
     if (!ok) return;
-    await client.delete(`/users/${record.id}`);
-    notify.success("تم الحذف");
-    load();
+    try {
+      await client.delete(`/users/${record.id}`);
+      notify.success("تم الحذف");
+      load();
+    } catch (err) {
+      notify.error(errorMessage(err));
+    }
   }
 
   async function handleSubmit(e) {
@@ -102,6 +108,11 @@ export default function Users() {
       ),
     },
     { title: "القسم", dataIndex: ["department", "name"], render: (v) => v || "—" },
+    {
+      title: "الحالة",
+      dataIndex: "is_active",
+      render: (v) => <Chip size="small" label={v ? "فعال" : "موقوف"} color={v ? "success" : "default"} />,
+    },
     {
       title: "إجراءات",
       render: (_, record) => (
@@ -187,6 +198,15 @@ export default function Users() {
                 </MenuItem>
               ))}
             </TextField>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={!!form.is_active}
+                  onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                />
+              }
+              label={form.is_active ? "الحساب فعال" : "الحساب موقوف (لا يمكنه تسجيل الدخول)"}
+            />
           </Stack>
         </DialogContent>
         <DialogActions>

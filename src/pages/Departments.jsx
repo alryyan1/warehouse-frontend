@@ -64,9 +64,13 @@ export default function Departments() {
   async function handleDelete(record) {
     const ok = await confirm({ title: "تأكيد الحذف؟", description: `سيتم حذف "${record.name}"` });
     if (!ok) return;
-    await client.delete(`/departments/${record.id}`);
-    notify.success("تم الحذف");
-    load();
+    try {
+      await client.delete(`/departments/${record.id}`);
+      notify.success("تم الحذف");
+      load();
+    } catch (err) {
+      notify.error(errorMessage(err));
+    }
   }
 
   async function handleSubmit(e) {

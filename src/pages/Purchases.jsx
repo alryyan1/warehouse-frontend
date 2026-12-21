@@ -24,6 +24,7 @@ import client from "../api/client";
 import errorMessage from "../api/errorMessage";
 import { useNotify } from "../components/NotificationProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
+import usePaginatedList from "../hooks/usePaginatedList";
 import { formatDate, formatMoney } from "../utils/format";
 
 function today() {
@@ -115,7 +116,7 @@ function PurchaseHeaderForm({ onCreated }) {
       <Stack spacing={2} sx={{ mt: 1 }}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <Autocomplete
-            options={suppliers}
+            options={suppliers.filter((s) => s.is_active)}
             getOptionLabel={(s) => s.name}
             value={selectedSupplier}
             onChange={(_, value) => setForm({ ...form, supplier_id: value?.id ?? null })}
@@ -130,11 +131,13 @@ function PurchaseHeaderForm({ onCreated }) {
             required
             sx={{ flex: 1 }}
           >
-            {warehouses.map((w) => (
-              <MenuItem key={w.id} value={w.id}>
-                {w.name}
-              </MenuItem>
-            ))}
+            {warehouses
+              .filter((w) => w.is_active)
+              .map((w) => (
+                <MenuItem key={w.id} value={w.id}>
+                  {w.name}
+                </MenuItem>
+              ))}
           </TextField>
         </Stack>
 
@@ -152,7 +155,7 @@ function PurchaseHeaderForm({ onCreated }) {
             onChange={(e) => setForm({ ...form, purchase_date: e.target.value })}
             required
             sx={{ flex: 1 }}
-            InputLabelProps={{ shrink: true }}
+            slotProps={{ inputLabel: { shrink: true } }}
           />
         </Stack>
 
@@ -351,7 +354,7 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
               type="date"
               value={line.expiry_date}
               onChange={(e) => setLine({ ...line, expiry_date: e.target.value })}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ flex: 1 }}
             />
             <Button type="submit" variant="contained" disabled={saving} startIcon={<AddIcon />} sx={{ flexShrink: 0 }}>
@@ -442,24 +445,12 @@ function PurchaseDetails({ purchase, onClose }) {
   );
 }
 
+const emptyHistoryFilters = { status: "", from_date: "", to_date: "" };
+
 function PurchasesHistory({ refreshKey, onAddItems }) {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState(emptyHistoryFilters);
   const [viewing, setViewing] = useState(null);
-
-  async function load() {
-    setLoading(true);
-    try {
-      const { data } = await client.get("/purchases");
-      setData(data.data ?? data);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, [refreshKey]);
+  const { rows, loading, pagination } = usePaginatedList("/purchases", filters, refreshKey);
 
   const columns = [
     { title: "التاريخ", dataIndex: "purchase_date", render: (v) => formatDate(v) },
@@ -490,7 +481,40 @@ function PurchasesHistory({ refreshKey, onAddItems }) {
 
   return (
     <>
-      <ResponsiveTable rowKey="id" dataSource={data} columns={columns} loading={loading} />
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2 }}>
+        <TextField
+          select
+          label="الحالة"
+          value={filters.status}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+          sx={{ minWidth: 180 }}
+        >
+          <MenuItem value="">الكل</MenuItem>
+          <MenuItem value="draft">مسودة</MenuItem>
+          <MenuItem value="confirmed">مؤكدة</MenuItem>
+        </TextField>
+        <TextField
+          label="من تاريخ"
+          type="date"
+          value={filters.from_date}
+          onChange={(e) => setFilters({ ...filters, from_date: e.target.value })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <TextField
+          label="إلى تاريخ"
+          type="date"
+          value={filters.to_date}
+          onChange={(e) => setFilters({ ...filters, to_date: e.target.value })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+      </Stack>
+      <ResponsiveTable
+        rowKey="id"
+        dataSource={rows}
+        columns={columns}
+        loading={loading}
+        serverPagination={pagination}
+      />
       <PurchaseDetails purchase={viewing} onClose={() => setViewing(null)} />
     </>
   );

@@ -42,7 +42,7 @@ export default function Dashboard() {
   const [itemsCount, setItemsCount] = useState(0);
   const [warehousesCount, setWarehousesCount] = useState(0);
   const [expiringBatches, setExpiringBatches] = useState([]);
-  const [pendingRequisitions, setPendingRequisitions] = useState([]);
+  const [pendingRequisitionsCount, setPendingRequisitionsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [chartsLoading, setChartsLoading] = useState(true);
   const [movementsTrend, setMovementsTrend] = useState([]);
@@ -54,17 +54,16 @@ export default function Dashboard() {
       client.get("/items"),
       client.get("/warehouses"),
       client.get("/stock-batches", { params: { expiring_within_days: 30 } }),
-      client.get("/requisitions", { params: { status: "pending" } }),
+      client.get("/requisitions", { params: { status: "pending", per_page: 1 } }),
     ])
       .then(([itemsRes, warehousesRes, batchesRes, requisitionsRes]) => {
         const items = itemsRes.data.data ?? itemsRes.data;
         const warehouses = warehousesRes.data.data ?? warehousesRes.data;
         const batches = batchesRes.data.data ?? batchesRes.data;
-        const requisitions = requisitionsRes.data.data ?? requisitionsRes.data;
         setItemsCount(items.length);
         setWarehousesCount(warehouses.length);
         setExpiringBatches(batches);
-        setPendingRequisitions(requisitions);
+        setPendingRequisitionsCount(requisitionsRes.data.total ?? 0);
       })
       .finally(() => setLoading(false));
 
@@ -123,9 +122,9 @@ export default function Dashboard() {
         />
         <StatCard
           title="طلبات قيد الانتظار"
-          value={pendingRequisitions.length}
+          value={pendingRequisitionsCount}
           icon={<AssignmentIcon />}
-          color={pendingRequisitions.length ? "warning" : "success"}
+          color={pendingRequisitionsCount ? "warning" : "success"}
           loading={loading}
         />
       </Box>

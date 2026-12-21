@@ -18,6 +18,7 @@ import client from "../api/client";
 import errorMessage from "../api/errorMessage";
 import { useNotify } from "../components/NotificationProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
+import usePaginatedList from "../hooks/usePaginatedList";
 import { formatDateTime } from "../utils/format";
 
 const emptyForm = {
@@ -101,7 +102,7 @@ function MovementForm({ type, onDone }) {
             >
               {warehouses.map((w) => (
                 <MenuItem key={w.id} value={w.id}>
-                  {w.name}
+                  {w.is_active ? w.name : `${w.name} (موقوف)`}
                 </MenuItem>
               ))}
             </TextField>
@@ -113,7 +114,7 @@ function MovementForm({ type, onDone }) {
               required
               fullWidth
             >
-              {warehouses.map((w) => (
+              {warehouses.filter((w) => w.is_active).map((w) => (
                 <MenuItem key={w.id} value={w.id}>
                   {w.name}
                 </MenuItem>
@@ -129,11 +130,14 @@ function MovementForm({ type, onDone }) {
             required
             fullWidth
           >
-            {warehouses.map((w) => (
-              <MenuItem key={w.id} value={w.id}>
-                {w.name}
-              </MenuItem>
-            ))}
+            {/* A deactivated warehouse cannot receive stock, but stock can still be taken out of it. */}
+            {warehouses
+              .filter((w) => type !== "in" || w.is_active)
+              .map((w) => (
+                <MenuItem key={w.id} value={w.id}>
+                  {w.is_active ? w.name : `${w.name} (موقوف)`}
+                </MenuItem>
+              ))}
           </TextField>
         )}
 
@@ -159,7 +163,7 @@ function MovementForm({ type, onDone }) {
               type="date"
               value={form.expiry_date}
               onChange={(e) => setForm({ ...form, expiry_date: e.target.value })}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
             />
           </Stack>
@@ -181,23 +185,16 @@ function MovementForm({ type, onDone }) {
   );
 }
 
-function MovementsHistory({ refreshKey }) {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+const emptyFilters = { warehouse_id: "", type: "", from_date: "", to_date: "" };
 
-  async function load() {
-    setLoading(true);
-    try {
-      const { data } = await client.get("/movements");
-      setData(data.data ?? data);
-    } finally {
-      setLoading(false);
-    }
-  }
+function MovementsHistory({ refreshKey }) {
+  const [filters, setFilters] = useState(emptyFilters);
+  const [warehouses, setWarehouses] = useState([]);
+  const { rows, loading, pagination } = usePaginatedList("/movements", filters, refreshKey);
 
   useEffect(() => {
-    load();
-  }, [refreshKey]);
+    client.get("/warehouses").then(({ data }) => setWarehouses(data.data ?? data));
+  }, []);
 
   const typeLabel = { in: "دخول", out: "خروج", transfer: "تحويل" };
   const typeColor = { in: "success", out: "error", transfer: "info" };
@@ -217,7 +214,59 @@ function MovementsHistory({ refreshKey }) {
     { title: "ملاحظة", dataIndex: "note" },
   ];
 
-  return <ResponsiveTable rowKey="id" dataSource={data} columns={columns} loading={loading} />;
+  return (
+    <>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2 }}>
+        <TextField
+          select
+          label="المخزن"
+          value={filters.warehouse_id}
+          onChange={(e) => setFilters({ ...filters, warehouse_id: e.target.value })}
+          sx={{ minWidth: 180 }}
+        >
+          <MenuItem value="">كل المخازن</MenuItem>
+          {warehouses.map((w) => (
+            <MenuItem key={w.id} value={w.id}>
+              {w.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          label="النوع"
+          value={filters.type}
+          onChange={(e) => setFilters({ ...filters, type: e.target.value })}
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">الكل</MenuItem>
+          <MenuItem value="in">دخول</MenuItem>
+          <MenuItem value="out">خروج</MenuItem>
+          <MenuItem value="transfer">تحويل</MenuItem>
+        </TextField>
+        <TextField
+          label="من تاريخ"
+          type="date"
+          value={filters.from_date}
+          onChange={(e) => setFilters({ ...filters, from_date: e.target.value })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <TextField
+          label="إلى تاريخ"
+          type="date"
+          value={filters.to_date}
+          onChange={(e) => setFilters({ ...filters, to_date: e.target.value })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+      </Stack>
+      <ResponsiveTable
+        rowKey="id"
+        dataSource={rows}
+        columns={columns}
+        loading={loading}
+        serverPagination={pagination}
+      />
+    </>
+  );
 }
 
 export default function Movements() {

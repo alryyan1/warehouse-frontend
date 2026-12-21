@@ -22,6 +22,7 @@ import errorMessage from "../api/errorMessage";
 import { useAuth } from "../context/AuthContext";
 import { useNotify } from "../components/NotificationProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
+import usePaginatedList from "../hooks/usePaginatedList";
 import { formatDate } from "../utils/format";
 
 const STATUS_LABEL = {
@@ -104,7 +105,7 @@ function RequisitionForm({ onDone, onClose }) {
                 required
                 fullWidth
               >
-                {departments.map((d) => (
+                {departments.filter((d) => d.is_active).map((d) => (
                   <MenuItem key={d.id} value={d.id}>
                     {d.name}
                   </MenuItem>
@@ -119,7 +120,7 @@ function RequisitionForm({ onDone, onClose }) {
               required
               fullWidth
             >
-              {warehouses.map((w) => (
+              {warehouses.filter((w) => w.is_active).map((w) => (
                 <MenuItem key={w.id} value={w.id}>
                   {w.name}
                 </MenuItem>
@@ -345,31 +346,21 @@ function RequisitionDetails({ requisition, onClose, onDone }) {
 
 export default function Requisitions() {
   const { user, isAdmin } = useAuth();
-  const [data, setData] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [viewing, setViewing] = useState(null);
 
-  async function load() {
-    setLoading(true);
-    try {
-      const params = {};
-      if (status) params.status = status;
-      if (isAdmin && departmentId) params.department_id = departmentId;
-      const { data } = await client.get("/requisitions", { params });
-      setData(data.data ?? data);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, departmentId]);
+  const {
+    rows,
+    loading,
+    pagination,
+    reload: load,
+  } = usePaginatedList("/requisitions", {
+    status,
+    department_id: isAdmin ? departmentId : "",
+  });
 
   useEffect(() => {
     if (isAdmin) {
@@ -434,7 +425,13 @@ export default function Requisitions() {
         )}
       </Stack>
 
-      <ResponsiveTable rowKey="id" dataSource={data} columns={columns} loading={loading} />
+      <ResponsiveTable
+        rowKey="id"
+        dataSource={rows}
+        columns={columns}
+        loading={loading}
+        serverPagination={pagination}
+      />
 
       {(isAdmin || user?.department_id) && (
         <Fab

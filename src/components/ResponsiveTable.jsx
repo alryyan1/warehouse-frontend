@@ -29,19 +29,27 @@ export default function ResponsiveTable({
   rowKey = "id",
   loading,
   pagination = true,
+  // Server-side paging: { page (0-based), total, rowsPerPage, onPageChange }.
+  // When given, `dataSource` is already the current page and is shown as-is.
+  serverPagination,
   emptyText = "لا توجد بيانات",
 }) {
   const isMobile = useIsMobile();
-  const [page, setPage] = useState(0);
-  const rowsPerPage = 10;
+  const [clientPage, setClientPage] = useState(0);
 
   const getKey = (record) =>
     typeof rowKey === "function" ? rowKey(record) : record[rowKey];
 
-  const showPagination = pagination !== false && dataSource.length > rowsPerPage;
-  const pageData = showPagination
-    ? dataSource.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-    : dataSource;
+  const rowsPerPage = serverPagination?.rowsPerPage ?? 10;
+  const count = serverPagination ? serverPagination.total : dataSource.length;
+  const page = serverPagination ? serverPagination.page : clientPage;
+  const setPage = serverPagination ? serverPagination.onPageChange : setClientPage;
+
+  const showPagination = pagination !== false && count > rowsPerPage;
+  const pageData =
+    showPagination && !serverPagination
+      ? dataSource.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+      : dataSource;
 
   if (loading) {
     return (
@@ -62,7 +70,7 @@ export default function ResponsiveTable({
   const paginationNode = showPagination && (
     <TablePagination
       component="div"
-      count={dataSource.length}
+      count={count}
       page={page}
       onPageChange={(_, p) => setPage(p)}
       rowsPerPage={rowsPerPage}
