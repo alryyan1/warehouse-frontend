@@ -1,4 +1,4 @@
-# Jawda Warehouse — public_html/.htaccess (Hostinger, https://wd.alroomy.com)
+# Jawda Warehouse — public_html/.htaccess (Hostinger, https://w.alroomy.com)
 #
 #   /api/*        -> Laravel, via laravel/index.php (the Laravel project lives outside public_html)
 #   real files    -> served as-is (index.html, assets/, logo.png, ...)

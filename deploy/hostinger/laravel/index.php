@@ -6,7 +6,7 @@
  * The Laravel project lives OUTSIDE public_html, next to it, so .env, vendor/ and storage/
  * can never be downloaded from the web:
  *
- *   domains/wd.alroomy.com/
+ *   domains/w.alroomy.com/
  *     public_html/          <- frontend build (this file is public_html/laravel/index.php)
  *     warehouse-backend/    <- Laravel project
  *
