@@ -1,0 +1,35 @@
+# Jawda Warehouse — public_html/.htaccess (Hostinger, https://wd.alroomy.com)
+#
+#   /api/*        -> Laravel, via laravel/index.php (the Laravel project lives outside public_html)
+#   real files    -> served as-is (index.html, assets/, logo.png, ...)
+#   anything else -> index.html (React routes such as /movements, /purchases)
+
+DirectoryIndex index.html
+Options -MultiViews -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass the login token (Authorization: Bearer ...) through to PHP
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # API -> Laravel
+    RewriteRule ^api(/.*)?$ laravel/index.php [L]
+
+    # Existing files and folders are served directly
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Everything else is a page of the React app
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+# Always re-check index.html so users get a new deployment straight away
+# (the files in assets/ have content hashes in their names, so they can be cached).
+<IfModule mod_headers.c>
+    <FilesMatch "^index\.html$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
