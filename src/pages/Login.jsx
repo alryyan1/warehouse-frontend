@@ -7,8 +7,6 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
-import Avatar from "@mui/material/Avatar";
-import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -50,11 +48,12 @@ export default function Login() {
         sx={{ width: "100%", maxWidth: 380, p: 4, borderRadius: 3 }}
       >
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", mb: 3 }}>
-          <Avatar
-            sx={{ width: 72, height: 72, mb: 1.5, bgcolor: "primary.main" }}
-          >
-            <Inventory2Outlined sx={{ fontSize: 38 }} />
-          </Avatar>
+          <Box
+            component="img"
+            src="/logo.png"
+            alt="جودة"
+            sx={{ height: 110, width: "auto", mb: 2 }}
+          />
           <Typography variant="h6" fontWeight={700}>
             نظام المخزن
           </Typography>
@@ -74,6 +73,7 @@ export default function Login() {
             label="اسم المستخدم"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            slotProps={{ htmlInput: { dir: "ltr", autoComplete: "username" } }}
             autoFocus
             required
             fullWidth
@@ -83,6 +83,7 @@ export default function Login() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            slotProps={{ htmlInput: { dir: "ltr", autoComplete: "current-password" } }}
             required
             fullWidth
           />
