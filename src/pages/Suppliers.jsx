@@ -25,7 +25,8 @@ import ResponsiveTable from "../components/ResponsiveTable";
 const emptyForm = { name: "", phone: "", address: "", notes: "", is_active: true };
 
 export default function Suppliers() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const canManage = can("suppliers.manage");
   const notify = useNotify();
   const confirm = useConfirm();
   const [data, setData] = useState([]);
@@ -105,7 +106,7 @@ export default function Suppliers() {
         <Chip size="small" label={v ? "فعال" : "غير فعال"} color={v ? "success" : "default"} />
       ),
     },
-    ...(isAdmin
+    ...(canManage
       ? [
           {
             title: "إجراءات",
@@ -148,7 +149,7 @@ export default function Suppliers() {
       />
       <ResponsiveTable rowKey="id" dataSource={filteredData} columns={columns} loading={loading} />
 
-      {isAdmin && (
+      {canManage && (
         <Fab
           color="primary"
           onClick={openCreate}

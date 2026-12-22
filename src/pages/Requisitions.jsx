@@ -40,7 +40,9 @@ const emptyLine = { item_id: null, quantity: 1 };
 const emptyForm = { department_id: "", warehouse_id: "", note: "" };
 
 function RequisitionForm({ onDone, onClose }) {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  // Users who see every department pick one; department staff always request for their own.
+  const seesAllDepartments = can("requisitions.view.all");
   const notify = useNotify();
   const [items, setItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -52,10 +54,10 @@ function RequisitionForm({ onDone, onClose }) {
   useEffect(() => {
     client.get("/items").then(({ data }) => setItems(data.data ?? data));
     client.get("/warehouses").then(({ data }) => setWarehouses(data.data ?? data));
-    if (isAdmin) {
+    if (seesAllDepartments) {
       client.get("/departments").then(({ data }) => setDepartments(data.data ?? data));
     }
-  }, [isAdmin]);
+  }, [seesAllDepartments]);
 
   function updateLine(index, patch) {
     setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -74,7 +76,7 @@ function RequisitionForm({ onDone, onClose }) {
     setSaving(true);
     try {
       await client.post("/requisitions", {
-        ...(isAdmin ? { department_id: form.department_id } : {}),
+        ...(seesAllDepartments ? { department_id: form.department_id } : {}),
         warehouse_id: form.warehouse_id,
         note: form.note,
         items: lines.map((l) => ({ item_id: l.item_id, quantity: l.quantity })),
@@ -96,7 +98,7 @@ function RequisitionForm({ onDone, onClose }) {
         <DialogTitle>طلب صرف جديد</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            {isAdmin && (
+            {seesAllDepartments && (
               <TextField
                 select
                 label="القسم"
@@ -193,7 +195,7 @@ function RequisitionForm({ onDone, onClose }) {
 }
 
 function RequisitionDetails({ requisition, onClose, onDone }) {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const notify = useNotify();
   const [approvals, setApprovals] = useState({});
   const [rejecting, setRejecting] = useState(false);
@@ -214,7 +216,9 @@ function RequisitionDetails({ requisition, onClose, onDone }) {
 
   if (!requisition) return null;
 
-  const canReview = isAdmin && requisition.status === "pending";
+  const isPending = requisition.status === "pending";
+  const canApprove = can("requisitions.approve") && isPending;
+  const canReject = can("requisitions.reject") && isPending;
 
   async function handleApprove() {
     setSaving(true);
@@ -258,7 +262,7 @@ function RequisitionDetails({ requisition, onClose, onDone }) {
       title: "الكمية المصروفة",
       dataIndex: "approved_quantity",
       render: (v, record) =>
-        canReview ? (
+        canApprove ? (
           <TextField
             type="number"
             size="small"
@@ -324,17 +328,17 @@ function RequisitionDetails({ requisition, onClose, onDone }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>إغلاق</Button>
-        {canReview && !rejecting && (
+        {canReject && !rejecting && (
           <Button color="error" onClick={() => setRejecting(true)}>
             رفض
           </Button>
         )}
-        {canReview && rejecting && (
+        {canReject && rejecting && (
           <Button color="error" variant="contained" onClick={handleReject} disabled={saving}>
             تأكيد الرفض
           </Button>
         )}
-        {canReview && !rejecting && (
+        {canApprove && !rejecting && (
           <Button variant="contained" onClick={handleApprove} disabled={saving}>
             اعتماد وصرف
           </Button>
@@ -345,7 +349,8 @@ function RequisitionDetails({ requisition, onClose, onDone }) {
 }
 
 export default function Requisitions() {
-  const { user, isAdmin } = useAuth();
+  const { user, can } = useAuth();
+  const seesAllDepartments = can("requisitions.view.all");
   const [departments, setDepartments] = useState([]);
   const [status, setStatus] = useState("");
   const [departmentId, setDepartmentId] = useState("");
@@ -359,14 +364,14 @@ export default function Requisitions() {
     reload: load,
   } = usePaginatedList("/requisitions", {
     status,
-    department_id: isAdmin ? departmentId : "",
+    department_id: seesAllDepartments ? departmentId : "",
   });
 
   useEffect(() => {
-    if (isAdmin) {
+    if (seesAllDepartments) {
       client.get("/departments").then(({ data }) => setDepartments(data.data ?? data));
     }
-  }, [isAdmin]);
+  }, [seesAllDepartments]);
 
   function closeViewer(refresh) {
     setViewing(null);
@@ -407,7 +412,7 @@ export default function Requisitions() {
           <MenuItem value="approved">تم الصرف</MenuItem>
           <MenuItem value="rejected">مرفوض</MenuItem>
         </TextField>
-        {isAdmin && (
+        {seesAllDepartments && (
           <TextField
             select
             label="القسم"
@@ -433,7 +438,7 @@ export default function Requisitions() {
         serverPagination={pagination}
       />
 
-      {(isAdmin || user?.department_id) && (
+      {can("requisitions.create") && (seesAllDepartments || user?.department_id) && (
         <Fab
           color="primary"
           onClick={() => setFormOpen(true)}

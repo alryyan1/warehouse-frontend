@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import client from "../api/client";
 
 const AuthContext = createContext(null);
@@ -9,11 +9,25 @@ export function AuthProvider({ children }) {
     return stored ? JSON.parse(stored) : null;
   });
 
+  function storeUser(nextUser) {
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setUser(nextUser);
+  }
+
+  // Permissions can change while the user is signed in (an admin edits their role),
+  // so refresh the stored copy from the server on every app load.
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
+    client
+      .get("/user")
+      .then(({ data }) => storeUser(data))
+      .catch(() => {});
+  }, []);
+
   async function login(username, password) {
     const { data } = await client.post("/login", { username, password });
     localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-    setUser(data.user);
+    storeUser(data.user);
     return data.user;
   }
 
@@ -27,15 +41,20 @@ export function AuthProvider({ children }) {
     }
   }
 
-  function updateUser(nextUser) {
-    localStorage.setItem("user", JSON.stringify(nextUser));
-    setUser(nextUser);
-  }
+  /** True if the user has the permission, or any of them when given an array. */
+  const can = useCallback(
+    (permission) => {
+      const granted = user?.permissions ?? [];
+      const wanted = Array.isArray(permission) ? permission : [permission];
+      return wanted.some((p) => granted.includes(p));
+    },
+    [user]
+  );
 
   const isAdmin = user?.role === "admin";
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateUser, isAdmin }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser: storeUser, isAdmin, can }}>
       {children}
     </AuthContext.Provider>
   );

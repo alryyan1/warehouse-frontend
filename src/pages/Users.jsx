@@ -22,13 +22,14 @@ import { useNotify } from "../components/NotificationProvider";
 import { useConfirm } from "../components/ConfirmProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
 
-const emptyForm = { name: "", username: "", password: "", role: "staff", department_id: "", is_active: true };
+const emptyForm = { name: "", username: "", password: "", role: "department_staff", department_id: "", is_active: true };
 
 export default function Users() {
   const notify = useNotify();
   const confirm = useConfirm();
   const [data, setData] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [roleOptions, setRoleOptions] = useState({ roles: [], permissions: {} });
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -48,7 +49,11 @@ export default function Users() {
   useEffect(() => {
     load();
     client.get("/departments").then(({ data }) => setDepartments(data.data ?? data));
+    client.get("/roles").then(({ data }) => setRoleOptions(data));
   }, []);
+
+  const selectedRole = roleOptions.roles.find((r) => r.name === form.role);
+  const needsDepartment = form.role === "department_staff";
 
   function openCreate() {
     setEditing(null);
@@ -103,8 +108,8 @@ export default function Users() {
     {
       title: "الدور",
       dataIndex: "role",
-      render: (v) => (
-        <Chip size="small" label={v === "admin" ? "مدير" : "موظف"} color={v === "admin" ? "primary" : "default"} />
+      render: (v, record) => (
+        <Chip size="small" label={record.role_label ?? v} color={v === "admin" ? "primary" : "default"} />
       ),
     },
     { title: "القسم", dataIndex: ["department", "name"], render: (v) => v || "—" },
@@ -181,14 +186,29 @@ export default function Users() {
               onChange={(e) => setForm({ ...form, role: e.target.value })}
               fullWidth
             >
-              <MenuItem value="admin">مدير</MenuItem>
-              <MenuItem value="staff">موظف</MenuItem>
+              {roleOptions.roles.map((r) => (
+                <MenuItem key={r.name} value={r.name}>
+                  {r.label}
+                </MenuItem>
+              ))}
             </TextField>
+            {selectedRole && (
+              <Box>
+                <Box sx={{ fontSize: 13, color: "text.secondary", mb: 0.75 }}>صلاحيات هذا الدور:</Box>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                  {selectedRole.permissions.map((p) => (
+                    <Chip key={p} size="small" variant="outlined" label={roleOptions.permissions[p] ?? p} />
+                  ))}
+                </Box>
+              </Box>
+            )}
             <TextField
               select
               label="القسم"
               value={form.department_id}
               onChange={(e) => setForm({ ...form, department_id: e.target.value })}
+              required={needsDepartment}
+              helperText={needsDepartment ? "موظف القسم يطلب الأصناف لقسمه فقط" : ""}
               fullWidth
             >
               <MenuItem value="">بدون قسم</MenuItem>

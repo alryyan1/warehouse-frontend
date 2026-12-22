@@ -23,6 +23,24 @@ import Departments from "./pages/Departments";
 import Categories from "./pages/Categories";
 import Users from "./pages/Users";
 import WhatsAppSettings from "./pages/WhatsAppSettings";
+import { navItems, settingsItems } from "./navigation";
+
+// Page per path; which permission opens each one is defined in navigation.jsx.
+const pages = {
+  "/": <Dashboard />,
+  "/items": <Items />,
+  "/stocks": <Stocks />,
+  "/movements": <Movements />,
+  "/suppliers": <Suppliers />,
+  "/purchases": <Purchases />,
+  "/expiry": <Expiry />,
+  "/requisitions": <Requisitions />,
+  "/warehouses": <Warehouses />,
+  "/departments": <Departments />,
+  "/categories": <Categories />,
+  "/users": <Users />,
+  "/whatsapp-settings": <WhatsAppSettings />,
+};
 
 export default function App() {
   return (
@@ -37,21 +55,11 @@ export default function App() {
                   <Route path="/login" element={<Login />} />
                   <Route element={<ProtectedRoute />}>
                     <Route element={<MainLayout />}>
-                      <Route path="/" element={<Dashboard />} />
-                      <Route path="/warehouses" element={<Warehouses />} />
-                      <Route path="/items" element={<Items />} />
-                      <Route path="/stocks" element={<Stocks />} />
-                      <Route path="/movements" element={<Movements />} />
-                      <Route path="/suppliers" element={<Suppliers />} />
-                      <Route path="/purchases" element={<Purchases />} />
-                      <Route path="/expiry" element={<Expiry />} />
-                      <Route path="/requisitions" element={<Requisitions />} />
-                      <Route element={<ProtectedRoute adminOnly />}>
-                        <Route path="/departments" element={<Departments />} />
-                        <Route path="/categories" element={<Categories />} />
-                        <Route path="/users" element={<Users />} />
-                        <Route path="/whatsapp-settings" element={<WhatsAppSettings />} />
-                      </Route>
+                      {[...navItems, ...settingsItems].map((page) => (
+                        <Route key={page.key} element={<ProtectedRoute permission={page.permission} />}>
+                          <Route path={page.key} element={pages[page.key]} />
+                        </Route>
+                      ))}
                     </Route>
                   </Route>
                 </Routes>

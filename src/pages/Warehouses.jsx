@@ -23,7 +23,8 @@ import ResponsiveTable from "../components/ResponsiveTable";
 const emptyForm = { name: "", location: "", manager_phone: "", is_active: true };
 
 export default function Warehouses() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const canManage = can("warehouses.manage");
   const notify = useNotify();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -88,7 +89,7 @@ export default function Warehouses() {
         <Chip size="small" label={v ? "فعال" : "غير فعال"} color={v ? "success" : "default"} />
       ),
     },
-    ...(isAdmin
+    ...(canManage
       ? [
           {
             title: "إجراءات",
@@ -106,7 +107,7 @@ export default function Warehouses() {
     <Box>
       <ResponsiveTable rowKey="id" dataSource={data} columns={columns} loading={loading} />
 
-      {isAdmin && (
+      {canManage && (
         <Fab
           color="primary"
           onClick={openCreate}

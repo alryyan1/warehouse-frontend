@@ -25,7 +25,8 @@ import ResponsiveTable from "../components/ResponsiveTable";
 const emptyForm = { name: "", is_active: true };
 
 export default function Departments() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const canManage = can("departments.manage");
   const notify = useNotify();
   const confirm = useConfirm();
   const [data, setData] = useState([]);
@@ -102,7 +103,7 @@ export default function Departments() {
         <Chip size="small" label={v ? "فعال" : "غير فعال"} color={v ? "success" : "default"} />
       ),
     },
-    ...(isAdmin
+    ...(canManage
       ? [
           {
             title: "إجراءات",
@@ -130,7 +131,7 @@ export default function Departments() {
     <Box>
       <ResponsiveTable rowKey="id" dataSource={data} columns={columns} loading={loading} />
 
-      {isAdmin && (
+      {canManage && (
         <Fab
           color="primary"
           onClick={openCreate}

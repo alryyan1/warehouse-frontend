@@ -47,7 +47,8 @@ const emptyForm = {
 };
 
 export default function Items() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const canManage = can("items.manage");
   const notify = useNotify();
   const [data, setData] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -89,7 +90,7 @@ export default function Items() {
   }, []);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canManage) return;
     function handleKeyDown(e) {
       if (e.key !== "+" || modalOpen) return;
       const tag = e.target.tagName;
@@ -99,7 +100,7 @@ export default function Items() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isAdmin, modalOpen]);
+  }, [canManage, modalOpen]);
 
   function openCreate() {
     setEditing(null);
@@ -173,6 +174,7 @@ export default function Items() {
   }
 
   const columns = [
+    { title: "الرقم", dataIndex: "id" },
     { title: "الباركود", dataIndex: "barcode", render: (v) => v || "—" },
     { title: "الاسم", dataIndex: "name" },
     { title: "الفئة", dataIndex: ["category", "name"], render: (v) => v || "—" },
@@ -182,9 +184,14 @@ export default function Items() {
       render: (_, record) =>
         record.purchase_unit ? `${record.purchase_unit} (×${record.units_per_purchase_unit})` : "—",
     },
-    { title: "آخر سعر شراء", dataIndex: "cost_price", render: (v) => formatMoney(v) },
-    { title: "الرصيد الكلي", dataIndex: "quantity_on_hand", render: (v) => v ?? 0 },
-    ...(isAdmin
+    // Price and balance are not sent to users without stocks.view (e.g. department staff).
+    ...(can("stocks.view")
+      ? [
+          { title: "آخر سعر شراء", dataIndex: "cost_price", render: (v) => formatMoney(v) },
+          { title: "الرصيد الكلي", dataIndex: "quantity_on_hand", render: (v) => v ?? 0 },
+        ]
+      : []),
+    ...(canManage
       ? [
           {
             title: "إجراءات",
@@ -243,7 +250,7 @@ export default function Items() {
 
       <ResponsiveTable rowKey="id" dataSource={filteredData} columns={columns} loading={loading} />
 
-      {isAdmin && (
+      {canManage && (
         <Fab
           color="primary"
           onClick={openCreate}
