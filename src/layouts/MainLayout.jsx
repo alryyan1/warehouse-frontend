@@ -4,7 +4,7 @@ import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
-import Avatar from "@mui/material/Avatar";
+import Button from "@mui/material/Button";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -22,6 +22,7 @@ import BottomNavigationAction from "@mui/material/BottomNavigationAction";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import LogoutIcon from "@mui/icons-material/LogoutOutlined";
 import PersonIcon from "@mui/icons-material/PersonOutlined";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import AssessmentIcon from "@mui/icons-material/AssessmentOutlined";
 import { useAuth } from "../context/AuthContext";
@@ -185,15 +186,23 @@ export default function MainLayout() {
                 </Menu>
               </>
             )}
-            <IconButton
+            <Button
               onClick={(e) => setAnchorEl(e.currentTarget)}
-              size="small"
               aria-label="حساب المستخدم"
+              startIcon={<PersonIcon />}
+              endIcon={<KeyboardArrowDownIcon />}
+              sx={{
+                color: "text.primary",
+                fontWeight: 600,
+                minWidth: 0,
+                maxWidth: { xs: 160, sm: 260 },
+                "& .MuiButton-startIcon": { color: "primary.main" },
+              }}
             >
-              <Avatar sx={{ width: 34, height: 34, bgcolor: "primary.main", fontSize: 15 }}>
-                {user?.name?.charAt(0)}
-              </Avatar>
-            </IconButton>
+              <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {user?.name}
+              </Box>
+            </Button>
             <Menu anchorEl={anchorEl} open={!!anchorEl} onClose={() => setAnchorEl(null)}>
               <Box sx={{ px: 2, py: 1 }}>
                 <Typography variant="subtitle2" fontWeight={700}>

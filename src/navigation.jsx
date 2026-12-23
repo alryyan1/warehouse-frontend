@@ -11,6 +11,7 @@ import GroupIcon from "@mui/icons-material/GroupOutlined";
 import AssignmentIcon from "@mui/icons-material/AssignmentOutlined";
 import ApartmentIcon from "@mui/icons-material/ApartmentOutlined";
 import CategoryIcon from "@mui/icons-material/CategoryOutlined";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 
 /**
  * Pages and the permission needed to open them (an array means "any of these").
@@ -37,6 +38,12 @@ export const settingsItems = [
   { key: "/departments", icon: <ApartmentIcon fontSize="small" />, label: "الأقسام", permission: "departments.manage" },
   { key: "/categories", icon: <CategoryIcon fontSize="small" />, label: "الفئات", permission: "categories.manage" },
   { key: "/users", icon: <GroupIcon fontSize="small" />, label: "المستخدمون", permission: "users.manage" },
+  {
+    key: "/roles",
+    icon: <AdminPanelSettingsIcon fontSize="small" />,
+    label: "الأدوار والصلاحيات",
+    permission: "roles.manage",
+  },
   {
     key: "/whatsapp-settings",
     icon: <WhatsAppIcon fontSize="small" />,

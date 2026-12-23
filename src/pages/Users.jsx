@@ -53,7 +53,11 @@ export default function Users() {
   }, []);
 
   const selectedRole = roleOptions.roles.find((r) => r.name === form.role);
-  const needsDepartment = form.role === "department_staff";
+  // Same rule as the backend: a role that requests but can't see other departments works for its own.
+  const needsDepartment =
+    !!selectedRole &&
+    selectedRole.permissions.includes("requisitions.create") &&
+    !selectedRole.permissions.includes("requisitions.view.all");
 
   function openCreate() {
     setEditing(null);
@@ -208,7 +212,7 @@ export default function Users() {
               value={form.department_id}
               onChange={(e) => setForm({ ...form, department_id: e.target.value })}
               required={needsDepartment}
-              helperText={needsDepartment ? "موظف القسم يطلب الأصناف لقسمه فقط" : ""}
+              helperText={needsDepartment ? "هذا الدور يطلب الأصناف لقسمه فقط" : ""}
               fullWidth
             >
               <MenuItem value="">بدون قسم</MenuItem>

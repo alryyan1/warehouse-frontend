@@ -22,6 +22,7 @@ import Requisitions from "./pages/Requisitions";
 import Departments from "./pages/Departments";
 import Categories from "./pages/Categories";
 import Users from "./pages/Users";
+import Roles from "./pages/Roles";
 import WhatsAppSettings from "./pages/WhatsAppSettings";
 import { navItems, settingsItems } from "./navigation";
 
@@ -39,6 +40,7 @@ const pages = {
   "/departments": <Departments />,
   "/categories": <Categories />,
   "/users": <Users />,
+  "/roles": <Roles />,
   "/whatsapp-settings": <WhatsAppSettings />,
 };
 
