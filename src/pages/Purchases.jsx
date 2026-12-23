@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
@@ -14,11 +15,13 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
+import Alert from "@mui/material/Alert";
 import AddIcon from "@mui/icons-material/Add";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAddOutlined";
 import VisibilityIcon from "@mui/icons-material/VisibilityOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteIcon from "@mui/icons-material/DeleteOutlined";
+import EditIcon from "@mui/icons-material/EditOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircleOutlined";
 import client from "../api/client";
 import errorMessage from "../api/errorMessage";
@@ -40,7 +43,7 @@ const emptyForm = {
   note: "",
 };
 
-function buildPurchaseItemColumns(onDelete) {
+function buildPurchaseItemColumns(onDelete, onEdit) {
   const columns = [
     { title: "الصنف", dataIndex: ["item", "name"] },
     { title: "الكمية", dataIndex: "quantity" },
@@ -58,9 +61,16 @@ function buildPurchaseItemColumns(onDelete) {
     columns.push({
       title: "إجراءات",
       render: (_, record) => (
-        <IconButton size="small" color="error" onClick={() => onDelete(record)} aria-label="حذف الصنف">
-          <DeleteIcon fontSize="small" />
-        </IconButton>
+        <Stack direction="row" spacing={0.5}>
+          {onEdit && (
+            <IconButton size="small" onClick={() => onEdit(record)} aria-label={`تعديل ${record.item?.name ?? "الصنف"}`}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          <IconButton size="small" color="error" onClick={() => onDelete(record)} aria-label="حذف الصنف">
+            <DeleteIcon fontSize="small" />
+          </IconButton>
+        </Stack>
       ),
     });
   }
@@ -188,7 +198,11 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editingLine, setEditingLine] = useState(null);
+  const navigate = useNavigate();
   const isDraft = purchase.status !== "confirmed";
+  // A receipt against a purchase order: its lines come from the order (quantities, batch and expiry are edited).
+  const isReceipt = !!purchase.purchase_order_id;
 
   useEffect(() => {
     client.get("/items").then(({ data }) => setItems(data.data ?? data));
@@ -241,6 +255,27 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
     }
   }
 
+  async function onSaveLine(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const { data } = await client.put(`/purchases/${purchase.id}/items/${editingLine.id}`, {
+        item_id: editingLine.item_id,
+        quantity: editingLine.quantity,
+        unit_cost: editingLine.unit_cost,
+        batch_number: editingLine.batch_number || null,
+        expiry_date: editingLine.expiry_date || null,
+      });
+      notify.success("تم تعديل الصنف");
+      setEditingLine(null);
+      onChange(data);
+    } catch (err) {
+      notify.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function onConfirm() {
     setConfirming(true);
     try {
@@ -266,6 +301,14 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
           فاتورة {purchase.invoice_number ? `#${purchase.invoice_number}` : `رقم ${purchase.id}`}
         </Typography>
         <PurchaseStatusChip status={purchase.status} />
+        {isReceipt && (
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`استلام لأمر الشراء ${purchase.purchase_order?.number ?? ""}`}
+            onClick={() => navigate("/purchase-orders")}
+          />
+        )}
       </Stack>
       <Stack spacing={0.5} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">
@@ -280,7 +323,14 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
         </Typography>
       )}
 
-      {isDraft && (
+      {isDraft && isReceipt && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          عدّل كل صنف (✎) إلى الكمية التي وصلت فعلًا وأضف رقم الدفعة وتاريخ الصلاحية، واحذف ما لم يصل بعد. ما لا
+          يُستلم الآن يبقى متبقيًا في أمر الشراء لاستلام لاحق.
+        </Alert>
+      )}
+
+      {isDraft && !isReceipt && (
       <Paper
         component="form"
         onSubmit={onAdd}
@@ -368,7 +418,7 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
       <ResponsiveTable
         rowKey="id"
         dataSource={purchase.items ?? []}
-        columns={buildPurchaseItemColumns(isDraft ? onDeleteItem : null)}
+        columns={buildPurchaseItemColumns(isDraft ? onDeleteItem : null, isDraft ? setEditingLine : null)}
         pagination={false}
       />
       <Typography variant="subtitle1" fontWeight={700} sx={{ mt: 2, textAlign: "left" }}>
@@ -388,6 +438,52 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
           </Button>
         </Stack>
       )}
+
+      <Dialog open={!!editingLine} onClose={() => setEditingLine(null)} fullWidth maxWidth="xs">
+        {editingLine && (
+          <Box component="form" onSubmit={onSaveLine}>
+            <DialogTitle>تعديل {editingLine.item?.name}</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <TextField
+                  label={`الكمية (${editingLine.item?.unit ?? "وحدة التخزين"})`}
+                  type="number"
+                  value={editingLine.quantity}
+                  onChange={(e) => setEditingLine({ ...editingLine, quantity: Number(e.target.value) })}
+                  slotProps={{ htmlInput: { min: 1 } }}
+                  required
+                />
+                <TextField
+                  label="سعر الوحدة"
+                  type="number"
+                  value={editingLine.unit_cost}
+                  onChange={(e) => setEditingLine({ ...editingLine, unit_cost: e.target.value })}
+                  slotProps={{ htmlInput: { min: 0, step: "any" } }}
+                  required
+                />
+                <TextField
+                  label="رقم الدفعة (اختياري)"
+                  value={editingLine.batch_number ?? ""}
+                  onChange={(e) => setEditingLine({ ...editingLine, batch_number: e.target.value })}
+                />
+                <TextField
+                  label="تاريخ الصلاحية (اختياري)"
+                  type="date"
+                  value={editingLine.expiry_date?.slice(0, 10) ?? ""}
+                  onChange={(e) => setEditingLine({ ...editingLine, expiry_date: e.target.value })}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setEditingLine(null)}>إلغاء</Button>
+              <Button type="submit" variant="contained" disabled={saving}>
+                حفظ
+              </Button>
+            </DialogActions>
+          </Box>
+        )}
+      </Dialog>
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>تأكيد الفاتورة</DialogTitle>
@@ -457,6 +553,7 @@ function PurchasesHistory({ refreshKey, onAddItems }) {
     { title: "المورد", dataIndex: ["supplier", "name"] },
     { title: "المخزن", dataIndex: ["warehouse", "name"] },
     { title: "رقم الفاتورة", dataIndex: "invoice_number" },
+    { title: "أمر الشراء", dataIndex: ["purchase_order", "number"], render: (v) => v || "—" },
     { title: "الإجمالي", dataIndex: "total_amount", render: (v) => formatMoney(v) },
     { title: "بواسطة", dataIndex: ["user", "name"] },
     { title: "الحالة", dataIndex: "status", render: (v) => <PurchaseStatusChip status={v} /> },
@@ -524,7 +621,18 @@ export default function Purchases() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [activePurchase, setActivePurchase] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const bump = () => setRefreshKey((k) => k + 1);
+
+  // Linked from a purchase order ("استلام البضاعة"): open that receipt straight away.
+  const openId = searchParams.get("open");
+  useEffect(() => {
+    if (!openId) return;
+    client.get(`/purchases/${openId}`).then(({ data }) => {
+      setActivePurchase(data);
+      setSearchParams({}, { replace: true });
+    });
+  }, [openId, setSearchParams]);
 
   async function openPurchase(record) {
     const { data } = await client.get(`/purchases/${record.id}`);

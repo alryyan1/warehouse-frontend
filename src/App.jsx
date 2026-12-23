@@ -17,6 +17,8 @@ import Stocks from "./pages/Stocks";
 import Movements from "./pages/Movements";
 import Suppliers from "./pages/Suppliers";
 import Purchases from "./pages/Purchases";
+import PurchaseRequests from "./pages/PurchaseRequests";
+import PurchaseOrders from "./pages/PurchaseOrders";
 import Expiry from "./pages/Expiry";
 import Requisitions from "./pages/Requisitions";
 import Departments from "./pages/Departments";
@@ -33,6 +35,8 @@ const pages = {
   "/stocks": <Stocks />,
   "/movements": <Movements />,
   "/suppliers": <Suppliers />,
+  "/purchase-requests": <PurchaseRequests />,
+  "/purchase-orders": <PurchaseOrders />,
   "/purchases": <Purchases />,
   "/expiry": <Expiry />,
   "/requisitions": <Requisitions />,

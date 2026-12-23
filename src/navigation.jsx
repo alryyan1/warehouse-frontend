@@ -6,6 +6,8 @@ import StorageIcon from "@mui/icons-material/StorageOutlined";
 import SwapHorizIcon from "@mui/icons-material/SwapHorizOutlined";
 import LocalShippingIcon from "@mui/icons-material/LocalShippingOutlined";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLongOutlined";
+import RequestQuoteIcon from "@mui/icons-material/RequestQuoteOutlined";
+import ShoppingCartIcon from "@mui/icons-material/ShoppingCartOutlined";
 import EventBusyIcon from "@mui/icons-material/EventBusyOutlined";
 import GroupIcon from "@mui/icons-material/GroupOutlined";
 import AssignmentIcon from "@mui/icons-material/AssignmentOutlined";
@@ -23,7 +25,14 @@ export const navItems = [
   { key: "/stocks", icon: <StorageIcon />, label: "الأرصدة", permission: "stocks.view" },
   { key: "/movements", icon: <SwapHorizIcon />, label: "الحركات", permission: "movements.view" },
   { key: "/suppliers", icon: <LocalShippingIcon />, label: "الموردون", permission: "suppliers.view" },
-  { key: "/purchases", icon: <ReceiptLongIcon />, label: "المشتريات", permission: "purchases.view" },
+  {
+    key: "/purchase-requests",
+    icon: <RequestQuoteIcon />,
+    label: "طلبات الشراء",
+    permission: "purchase_requests.view",
+  },
+  { key: "/purchase-orders", icon: <ShoppingCartIcon />, label: "أوامر الشراء", permission: "purchase_orders.view" },
+  { key: "/purchases", icon: <ReceiptLongIcon />, label: "فواتير الشراء", permission: "purchases.view" },
   { key: "/expiry", icon: <EventBusyIcon />, label: "الصلاحية", permission: "stocks.view" },
   {
     key: "/requisitions",
