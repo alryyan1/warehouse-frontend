@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
@@ -23,6 +23,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import EditIcon from "@mui/icons-material/EditOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircleOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import client from "../api/client";
 import errorMessage from "../api/errorMessage";
 import { useNotify } from "../components/NotificationProvider";
@@ -43,42 +44,143 @@ const emptyForm = {
   note: "",
 };
 
-function buildPurchaseItemColumns(onDelete, onEdit) {
+function buildPurchaseItemColumns({
+  items = [],
+  onDelete,
+  onEditStart,
+  onSave,
+  onSaveAndNext,
+  onCancel,
+  editingId,
+  draft,
+  setDraft,
+  saving,
+  unitCostRef,
+} = {}) {
+  const editing = (record) => editingId === record.id;
+
   const columns = [
+    { title: "#", render: (_, record) => items.indexOf(record) + 1 },
     { title: "الصنف", dataIndex: ["item", "name"] },
-    { title: "الكمية", dataIndex: "quantity" },
-    { title: "سعر الوحدة", dataIndex: "unit_cost", render: (v) => formatMoney(v) },
+    {
+      title: "الكمية المستلمة",
+      dataIndex: "quantity",
+      render: (v, record) =>
+        editing(record) ? (
+          <TextField
+            type="number"
+            size="small"
+            autoFocus
+            value={draft.quantity}
+            onChange={(e) => setDraft({ ...draft, quantity: e.target.value })}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                unitCostRef?.current?.focus();
+              }
+            }}
+            slotProps={{ htmlInput: { min: 1 } }}
+            sx={{ width: 90 }}
+          />
+        ) : (
+          v
+        ),
+    },
+    {
+      title: "سعر الوحدة",
+      dataIndex: "unit_cost",
+      render: (v, record) =>
+        editing(record) ? (
+          <TextField
+            type="number"
+            size="small"
+            inputRef={unitCostRef}
+            value={draft.unit_cost}
+            onChange={(e) => setDraft({ ...draft, unit_cost: e.target.value })}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                onSaveAndNext?.(record);
+              }
+            }}
+            slotProps={{ htmlInput: { min: 0, step: "any" } }}
+            sx={{ width: 160 }}
+          />
+        ) : (
+          formatMoney(v)
+        ),
+    },
     { title: "الإجمالي الفرعي", dataIndex: "subtotal", render: (v) => formatMoney(v) },
-    { title: "رقم الدفعة", dataIndex: "batch_number" },
+    {
+      title: "رقم الدفعة",
+      dataIndex: "batch_number",
+      render: (v, record) =>
+        editing(record) ? (
+          <TextField
+            size="small"
+            value={draft.batch_number}
+            onChange={(e) => setDraft({ ...draft, batch_number: e.target.value })}
+            onFocus={(e) => e.target.select()}
+            sx={{ width: 120 }}
+          />
+        ) : (
+          v
+        ),
+    },
     {
       title: "الصلاحية",
       dataIndex: "expiry_date",
-      render: (v) => (v ? formatDate(v) : ""),
+      render: (v, record) =>
+        editing(record) ? (
+          <TextField
+            type="date"
+            size="small"
+            value={draft.expiry_date}
+            onChange={(e) => setDraft({ ...draft, expiry_date: e.target.value })}
+            onFocus={(e) => e.target.select()}
+            slotProps={{ inputLabel: { shrink: true } }}
+            sx={{ width: 150 }}
+          />
+        ) : v ? (
+          formatDate(v)
+        ) : (
+          ""
+        ),
     },
   ];
 
   if (onDelete) {
     columns.push({
       title: "إجراءات",
-      render: (_, record) => (
-        <Stack direction="row" spacing={0.5}>
-          {onEdit && (
-            <IconButton size="small" onClick={() => onEdit(record)} aria-label={`تعديل ${record.item?.name ?? "الصنف"}`}>
-              <EditIcon fontSize="small" />
+      render: (_, record) =>
+        editing(record) ? (
+          <Stack direction="row" spacing={0.5}>
+            <IconButton size="small" color="success" disabled={saving} onClick={() => onSave(record)} aria-label="حفظ الصنف">
+              <CheckCircleIcon fontSize="small" />
             </IconButton>
-          )}
-          <IconButton size="small" color="error" onClick={() => onDelete(record)} aria-label="حذف الصنف">
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-      ),
+            <IconButton size="small" disabled={saving} onClick={onCancel} aria-label="إلغاء تعديل الصنف">
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+        ) : (
+          <Stack direction="row" spacing={0.5}>
+            {onEditStart && (
+              <IconButton size="small" onClick={() => onEditStart(record)} aria-label={`تعديل ${record.item?.name ?? "الصنف"}`}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            )}
+            <IconButton size="small" color="error" onClick={() => onDelete(record)} aria-label="حذف الصنف">
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+        ),
     });
   }
 
   return columns;
 }
-
-const purchaseItemColumns = buildPurchaseItemColumns();
 
 function PurchaseStatusChip({ status }) {
   return status === "confirmed" ? (
@@ -198,7 +300,9 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [editingLine, setEditingLine] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState({});
+  const unitCostRef = useRef(null);
   const navigate = useNavigate();
   const isDraft = purchase.status !== "confirmed";
   // A receipt against a purchase order: its lines come from the order (quantities, batch and expiry are edited).
@@ -255,20 +359,41 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
     }
   }
 
-  async function onSaveLine(e) {
-    e.preventDefault();
+  function startEdit(record) {
+    setEditingId(record.id);
+    setDraft({
+      quantity: record.quantity,
+      unit_cost: record.unit_cost,
+      batch_number: record.batch_number ?? "",
+      expiry_date: record.expiry_date?.slice(0, 10) ?? "",
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft({});
+  }
+
+  async function saveEdit(record, { advance = false } = {}) {
     setSaving(true);
     try {
-      const { data } = await client.put(`/purchases/${purchase.id}/items/${editingLine.id}`, {
-        item_id: editingLine.item_id,
-        quantity: editingLine.quantity,
-        unit_cost: editingLine.unit_cost,
-        batch_number: editingLine.batch_number || null,
-        expiry_date: editingLine.expiry_date || null,
+      const { data } = await client.put(`/purchases/${purchase.id}/items/${record.id}`, {
+        item_id: record.item_id,
+        quantity: Number(draft.quantity),
+        unit_cost: Number(draft.unit_cost),
+        batch_number: draft.batch_number || null,
+        expiry_date: draft.expiry_date || null,
       });
       notify.success("تم تعديل الصنف");
-      setEditingLine(null);
       onChange(data);
+      const updatedItems = data.items ?? [];
+      const next = advance ? updatedItems[updatedItems.findIndex((i) => i.id === record.id) + 1] : null;
+      if (next) {
+        startEdit(next);
+      } else {
+        setEditingId(null);
+        setDraft({});
+      }
     } catch (err) {
       notify.error(errorMessage(err));
     } finally {
@@ -296,19 +421,43 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
         العودة لقائمة المشتريات
       </Button>
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-        <Typography variant="subtitle1" fontWeight={700}>
-          فاتورة {purchase.invoice_number ? `#${purchase.invoice_number}` : `رقم ${purchase.id}`}
-        </Typography>
-        <PurchaseStatusChip status={purchase.status} />
-        {isReceipt && (
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`استلام لأمر الشراء ${purchase.purchase_order?.number ?? ""}`}
-            onClick={() => navigate("/purchase-orders")}
-          />
-        )}
+      <Stack
+        direction="row"
+        spacing={1}
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ mb: 0.5, flexWrap: "wrap", rowGap: 1 }}
+      >
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: "wrap", rowGap: 1 }}>
+          <Typography variant="subtitle1" fontWeight={700}>
+            فاتورة {purchase.invoice_number ? `#${purchase.invoice_number}` : `رقم ${purchase.id}`}
+          </Typography>
+          <PurchaseStatusChip status={purchase.status} />
+          {isReceipt && (
+            <Chip
+              size="small"
+              variant="outlined"
+              label={`استلام لأمر الشراء ${purchase.purchase_order?.number ?? ""}`}
+              onClick={() => navigate("/purchase-orders")}
+            />
+          )}
+        </Stack>
+        <Stack direction="row" spacing={2} alignItems="center">
+          <Typography variant="subtitle1" fontWeight={700}>
+            الإجمالي: {formatMoney(purchase.total_amount)}
+          </Typography>
+          {isDraft && (
+            <Button
+              variant="contained"
+              color="success"
+              startIcon={<CheckCircleIcon />}
+              disabled={!purchase.items?.length}
+              onClick={() => setConfirmOpen(true)}
+            >
+              تأكيد الفاتورة
+            </Button>
+          )}
+        </Stack>
       </Stack>
       <Stack spacing={0.5} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">
@@ -348,7 +497,7 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
               sx={{ flex: 2, minWidth: 200 }}
             />
             <TextField
-              label={`الكمية (${selectedItem?.unit || "وحدة التخزين"})`}
+              label={`الكمية المستلمة (${selectedItem?.unit || "وحدة التخزين"})`}
               type="number"
               value={line.quantity}
               onChange={(e) => setLine({ ...line, quantity: Number(e.target.value) })}
@@ -375,7 +524,7 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
                 أو أدخل بوحدة الشراء ({selectedItem.purchase_unit} = {factor} {selectedItem.unit}):
               </Typography>
               <TextField
-                label={`الكمية (${selectedItem.purchase_unit})`}
+                label={`الكمية المستلمة (${selectedItem.purchase_unit})`}
                 type="number"
                 size="small"
                 value={purchaseQty}
@@ -415,75 +564,26 @@ function PurchaseItemsEditor({ purchase, onChange, onDone }) {
       </Paper>
       )}
 
-      <ResponsiveTable
-        rowKey="id"
-        dataSource={purchase.items ?? []}
-        columns={buildPurchaseItemColumns(isDraft ? onDeleteItem : null, isDraft ? setEditingLine : null)}
-        pagination={false}
-      />
-      <Typography variant="subtitle1" fontWeight={700} sx={{ mt: 2, textAlign: "left" }}>
-        الإجمالي: {formatMoney(purchase.total_amount)}
-      </Typography>
-
-      {isDraft && (
-        <Stack direction="row" justifyContent="flex-end" sx={{ mt: 2 }}>
-          <Button
-            variant="contained"
-            color="success"
-            startIcon={<CheckCircleIcon />}
-            disabled={!purchase.items?.length}
-            onClick={() => setConfirmOpen(true)}
-          >
-            تأكيد الفاتورة
-          </Button>
-        </Stack>
-      )}
-
-      <Dialog open={!!editingLine} onClose={() => setEditingLine(null)} fullWidth maxWidth="xs">
-        {editingLine && (
-          <Box component="form" onSubmit={onSaveLine}>
-            <DialogTitle>تعديل {editingLine.item?.name}</DialogTitle>
-            <DialogContent>
-              <Stack spacing={2} sx={{ mt: 1 }}>
-                <TextField
-                  label={`الكمية (${editingLine.item?.unit ?? "وحدة التخزين"})`}
-                  type="number"
-                  value={editingLine.quantity}
-                  onChange={(e) => setEditingLine({ ...editingLine, quantity: Number(e.target.value) })}
-                  slotProps={{ htmlInput: { min: 1 } }}
-                  required
-                />
-                <TextField
-                  label="سعر الوحدة"
-                  type="number"
-                  value={editingLine.unit_cost}
-                  onChange={(e) => setEditingLine({ ...editingLine, unit_cost: e.target.value })}
-                  slotProps={{ htmlInput: { min: 0, step: "any" } }}
-                  required
-                />
-                <TextField
-                  label="رقم الدفعة (اختياري)"
-                  value={editingLine.batch_number ?? ""}
-                  onChange={(e) => setEditingLine({ ...editingLine, batch_number: e.target.value })}
-                />
-                <TextField
-                  label="تاريخ الصلاحية (اختياري)"
-                  type="date"
-                  value={editingLine.expiry_date?.slice(0, 10) ?? ""}
-                  onChange={(e) => setEditingLine({ ...editingLine, expiry_date: e.target.value })}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                />
-              </Stack>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setEditingLine(null)}>إلغاء</Button>
-              <Button type="submit" variant="contained" disabled={saving}>
-                حفظ
-              </Button>
-            </DialogActions>
-          </Box>
-        )}
-      </Dialog>
+      <Box dir="ltr">
+        <ResponsiveTable
+          rowKey="id"
+          dataSource={purchase.items ?? []}
+          columns={buildPurchaseItemColumns({
+            items: purchase.items ?? [],
+            onDelete: isDraft ? onDeleteItem : null,
+            onEditStart: isDraft ? startEdit : null,
+            onSave: saveEdit,
+            onSaveAndNext: (record) => saveEdit(record, { advance: true }),
+            onCancel: cancelEdit,
+            editingId,
+            draft,
+            setDraft,
+            saving,
+            unitCostRef,
+          })}
+          pagination={false}
+        />
+      </Box>
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>تأكيد الفاتورة</DialogTitle>
@@ -527,7 +627,7 @@ function PurchaseDetails({ purchase, onClose }) {
         <ResponsiveTable
           rowKey="id"
           dataSource={purchase.items ?? []}
-          columns={purchaseItemColumns}
+          columns={buildPurchaseItemColumns({ items: purchase.items ?? [] })}
           pagination={false}
         />
         <Typography variant="subtitle1" fontWeight={700} sx={{ mt: 2, textAlign: "left" }}>

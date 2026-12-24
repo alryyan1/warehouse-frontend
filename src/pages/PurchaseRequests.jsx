@@ -8,8 +8,11 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
+import CircularProgress from "@mui/material/CircularProgress";
+import InputAdornment from "@mui/material/InputAdornment";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
+import Divider from "@mui/material/Divider";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
@@ -20,7 +23,7 @@ import errorMessage from "../api/errorMessage";
 import { useAuth } from "../context/AuthContext";
 import { useNotify } from "../components/NotificationProvider";
 import ResponsiveTable from "../components/ResponsiveTable";
-import ItemLinesEditor, { emptyItemLine } from "../components/ItemLinesEditor";
+import ItemLinesEditor from "../components/ItemLinesEditor";
 import usePaginatedList from "../hooks/usePaginatedList";
 import { formatDate, formatDateTime } from "../utils/format";
 
@@ -40,17 +43,26 @@ function StatusChip({ status }) {
 function CreateRequestDialog({ open, onClose, onCreated }) {
   const notify = useNotify();
   const [warehouses, setWarehouses] = useState([]);
+  const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [items, setItems] = useState([]);
   const [form, setForm] = useState({ warehouse_id: "", needed_by: "", note: "" });
-  const [lines, setLines] = useState([{ ...emptyItemLine }]);
+  const [lines, setLines] = useState([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    client.get("/warehouses").then(({ data }) => setWarehouses((data.data ?? data).filter((w) => w.is_active)));
+    setLoadingWarehouses(true);
+    client
+      .get("/warehouses")
+      .then(({ data }) => {
+        const active = (data.data ?? data).filter((w) => w.is_active);
+        setWarehouses(active);
+        setForm((f) => ({ ...f, warehouse_id: active.length === 1 ? active[0].id : "" }));
+      })
+      .finally(() => setLoadingWarehouses(false));
     client.get("/items").then(({ data }) => setItems(data.data ?? data));
     setForm({ warehouse_id: "", needed_by: "", note: "" });
-    setLines([{ ...emptyItemLine }]);
+    setLines([]);
   }, [open]);
 
   async function handleSubmit(e) {
@@ -72,12 +84,20 @@ function CreateRequestDialog({ open, onClose, onCreated }) {
   }
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <Box component="form" onSubmit={handleSubmit}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="lg"
+      slotProps={{ paper: { sx: { height: "90vh" } } }}
+    >
+      <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
         <DialogTitle>طلب شراء جديد</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+        <Divider />
+
+        <Box sx={{ flexGrow: 1, overflow: "hidden", display: "flex", flexDirection: { xs: "column", md: "row" } }}>
+          <Box sx={{ width: { xs: "100%", md: 300 }, flexShrink: 0, p: 3, overflowY: "auto" }}>
+            <Stack spacing={2}>
               <TextField
                 select
                 label="المخزن"
@@ -85,6 +105,16 @@ function CreateRequestDialog({ open, onClose, onCreated }) {
                 onChange={(e) => setForm({ ...form, warehouse_id: e.target.value })}
                 required
                 fullWidth
+                disabled={loadingWarehouses}
+                slotProps={{
+                  input: {
+                    endAdornment: loadingWarehouses && (
+                      <InputAdornment position="end" sx={{ mr: 2 }}>
+                        <CircularProgress size={18} />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
               >
                 {warehouses.map((w) => (
                   <MenuItem key={w.id} value={w.id}>
@@ -100,20 +130,34 @@ function CreateRequestDialog({ open, onClose, onCreated }) {
                 slotProps={{ inputLabel: { shrink: true } }}
                 fullWidth
               />
+              <TextField
+                label="ملاحظة (اختياري)"
+                value={form.note}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                multiline
+                minRows={3}
+                fullWidth
+              />
             </Stack>
-            <TextField
-              label="ملاحظة (اختياري)"
-              value={form.note}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
-              fullWidth
-            />
-            <Typography fontWeight={700}>الأصناف المطلوبة</Typography>
-            <ItemLinesEditor items={items} lines={lines} onChange={setLines} />
-          </Stack>
-        </DialogContent>
+          </Box>
+
+          <Divider orientation="vertical" flexItem />
+
+          <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 3, pt: 2, pb: 1, flexShrink: 0 }}>
+              <Typography fontWeight={700}>الأصناف المطلوبة</Typography>
+              <Chip size="small" label={`${lines.filter((l) => l.item_id).length} صنف`} />
+            </Stack>
+            <Box sx={{ flexGrow: 1, overflowY: "auto", px: 3, pb: 2,gap:2 }}>
+              <ItemLinesEditor items={items} lines={lines} onChange={setLines} />
+            </Box>
+          </Box>
+        </Box>
+
+        <Divider />
         <DialogActions>
           <Button onClick={onClose}>إلغاء</Button>
-          <Button type="submit" variant="contained" disabled={saving}>
+          <Button type="submit" variant="contained" disabled={saving || lines.length === 0}>
             إرسال للاعتماد
           </Button>
         </DialogActions>
@@ -154,8 +198,9 @@ function RequestDetails({ request, onClose, onChanged }) {
   }
 
   const columns = [
-    { title: "الصنف", dataIndex: ["item", "name"] },
     { title: "الكمية", dataIndex: "quantity", render: (v, line) => `${v} ${line.item?.unit ?? ""}` },
+    { title: "الصنف", dataIndex: ["item", "name"] },
+    { title: "#", render: (_, line) => (request.items ?? []).indexOf(line) + 1 },
   ];
 
   return (
@@ -180,8 +225,11 @@ function RequestDetails({ request, onClose, onChanged }) {
               {request.review_note ? ` — ${request.review_note}` : ""}
             </Typography>
           )}
+          <Typography variant="body2">عدد الأصناف: {request.items?.length ?? 0}</Typography>
         </Stack>
-        <ResponsiveTable rowKey="id" dataSource={request.items ?? []} columns={columns} pagination={false} />
+        <Box sx={{ "& .MuiTableCell-root": { textAlign: "end" } }}>
+          <ResponsiveTable rowKey="id" dataSource={request.items ?? []} columns={columns} pagination={false} />
+        </Box>
         {canReview && (
           <TextField
             label="ملاحظة المراجعة (اختياري)"
