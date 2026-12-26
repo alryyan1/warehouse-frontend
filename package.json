@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:hostinger": "vite build --mode hostinger && node scripts/copy-deploy-files.mjs",
+    "build:atohami": "vite build --mode atohami && node scripts/copy-deploy-files.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test"
